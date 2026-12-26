@@ -57,8 +57,8 @@ public sealed class ScriptRunnerViewModel : ObservableObject
     public bool ShowRestartHint { get; private set; }
 
     public string ElevationHint => RequiresElevation
-        ? "Esta ação pede administrador. Confirme o aviso do Windows (UAC)."
-        : "Esta ação não pede administrador.";
+        ? "Algumas ações pedem administrador. Confirme o aviso do Windows (UAC) quando aparecer."
+        : "Nenhuma ação deste grupo pede administrador.";
 
     public ObservableCollection<ScriptActionViewModel> Actions { get; }
     public ObservableCollection<string> LogLines { get; }

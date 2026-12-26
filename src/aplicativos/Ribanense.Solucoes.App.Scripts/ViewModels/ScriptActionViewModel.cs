@@ -13,4 +13,8 @@ public sealed class ScriptActionViewModel
     public string Label => Action.Label;
     public string Description => Action.Description;
     public bool IsDestructive => Action.IsDestructive;
+    public bool RequiresElevation => Action.RequiresElevation;
+    public string ElevationHint => RequiresElevation
+        ? "Pede administrador."
+        : "Não pede administrador.";
 }

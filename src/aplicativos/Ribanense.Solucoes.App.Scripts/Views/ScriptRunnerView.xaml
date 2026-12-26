@@ -17,10 +17,11 @@
         <Border Grid.Row="0" Style="{StaticResource Badge.Surface}">
             <StackPanel>
                 <TextBlock FontWeight="SemiBold" FontSize="14" Text="{Binding Title}" />
-                <TextBlock Margin="0,4,0,0"
-                           Foreground="{StaticResource Brush.TextMuted}"
-                           TextWrapping="Wrap"
-                           Text="{Binding Details}" />
+                <ScrollViewer MaxHeight="160" VerticalScrollBarVisibility="Auto" Margin="0,4,0,0">
+                    <TextBlock Foreground="{StaticResource Brush.TextMuted}"
+                               TextWrapping="Wrap"
+                               Text="{Binding Details}" />
+                </ScrollViewer>
                 <TextBlock Margin="0,8,0,0"
                            Foreground="{StaticResource Brush.TextMuted}"
                            TextWrapping="Wrap"
@@ -47,6 +48,10 @@
                                                Foreground="{StaticResource Brush.TextMuted}"
                                                TextWrapping="Wrap"
                                                FontSize="12" />
+                                    <TextBlock Text="{Binding ElevationHint}"
+                                               Foreground="{StaticResource Brush.TextMuted}"
+                                               FontSize="11"
+                                               Margin="0,2,0,0" />
                                 </StackPanel>
                             </DockPanel>
                         </DataTemplate>

@@ -16,7 +16,8 @@ public sealed class ScriptAction
         bool requiresConfirmation = false,
         string? confirmationMessage = null,
         bool requiresRestart = false,
-        bool isDestructive = false)
+        bool isDestructive = false,
+        bool requiresElevation = false)
     {
         Id = id ?? throw new ArgumentNullException(nameof(id));
         Label = label ?? throw new ArgumentNullException(nameof(label));
@@ -26,6 +27,7 @@ public sealed class ScriptAction
         ConfirmationMessage = confirmationMessage;
         RequiresRestart = requiresRestart;
         IsDestructive = isDestructive;
+        RequiresElevation = requiresElevation;
     }
 
     public string Id { get; }
@@ -36,4 +38,5 @@ public sealed class ScriptAction
     public string? ConfirmationMessage { get; }
     public bool RequiresRestart { get; }
     public bool IsDestructive { get; }
+    public bool RequiresElevation { get; }
 }

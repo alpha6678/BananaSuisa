@@ -6,23 +6,27 @@ namespace Ribanense.Solucoes.App.Scripts.Tests;
 public class ScriptCatalogTests
 {
     [Fact]
-    public void Catalog_ids_are_unique_and_cover_both_waves()
+    public void Catalog_ids_are_unique_and_grouped_by_problem()
     {
         var ids = ScriptCatalog.All.Select(s => s.Id).ToList();
 
         Assert.Equal(ids.Count, ids.Distinct(StringComparer.Ordinal).Count());
-        Assert.Contains("com.ribanense.scripts.restore-point", ids);
+        Assert.Contains("com.ribanense.scripts.prepare", ids);
         Assert.Contains("com.ribanense.scripts.repair-system-files", ids);
         Assert.Contains("com.ribanense.scripts.reset-windows-update", ids);
-        Assert.Contains("com.ribanense.scripts.reset-network", ids);
+        Assert.Contains("com.ribanense.scripts.network", ids);
+        Assert.Contains("com.ribanense.scripts.disk-health", ids);
         Assert.Contains("com.ribanense.scripts.com-ports", ids);
-        Assert.Contains("com.ribanense.scripts.icon-cache", ids);
-        Assert.Contains("com.ribanense.scripts.search-index", ids);
-        Assert.Contains("com.ribanense.scripts.wmi", ids);
-        Assert.Contains("com.ribanense.scripts.sleep-study", ids);
         Assert.Contains("com.ribanense.scripts.start-menu", ids);
+        Assert.Contains("com.ribanense.scripts.wmi", ids);
+        Assert.Contains("com.ribanense.scripts.energy", ids);
         Assert.Contains("com.ribanense.scripts.rdp-files", ids);
-        Assert.True(ScriptCatalog.All.Count >= 31);
+        Assert.Equal(12, ScriptCatalog.All.Count);
+        Assert.All(ScriptCatalog.All, script =>
+        {
+            Assert.Contains("Quando usar:", script.Details);
+            Assert.True(script.Actions.Count >= 1);
+        });
     }
 
     [Fact]
@@ -48,19 +52,23 @@ public class ScriptCatalogTests
         Assert.Contains("catroot2.old_", text);
         Assert.DoesNotContain("Remove-ItemProperty", text);
         Assert.DoesNotContain(@"HKLM:\SOFTWARE\Policies", text);
+        Assert.Contains("permissions", script.Actions.Select(a => a.Id));
     }
 
     [Fact]
     public void Network_reset_logs_ipconfig_before_winsock()
     {
-        var script = ScriptCatalog.All.Single(s => s.Id == "com.ribanense.scripts.reset-network");
+        var script = ScriptCatalog.All.Single(s => s.Id == "com.ribanense.scripts.network");
         string text = Decode(script, "reset");
 
         int backup = text.IndexOf("ipconfig.exe /all", StringComparison.OrdinalIgnoreCase);
         int winsock = text.IndexOf("winsock reset", StringComparison.OrdinalIgnoreCase);
         Assert.True(backup >= 0);
         Assert.True(winsock > backup);
-        Assert.True(script.RequiresRestart);
+        Assert.True(script.Actions.Single(a => a.Id == "reset").RequiresRestart);
+        Assert.Contains("flush", script.Actions.Select(a => a.Id));
+        Assert.Contains("renew", script.Actions.Select(a => a.Id));
+        Assert.Contains("sync", script.Actions.Select(a => a.Id));
     }
 
     [Fact]
@@ -81,7 +89,8 @@ public class ScriptCatalogTests
     public void Disk_scan_comes_before_scheduled_repair()
     {
         var script = ScriptCatalog.All.Single(s => s.Id == "com.ribanense.scripts.disk-health");
-        Assert.Equal("scan", script.Actions[0].Id);
+        var ids = script.Actions.Select(a => a.Id).ToList();
+        Assert.True(ids.IndexOf("scan") < ids.IndexOf("schedule"));
         Assert.Contains("/scan", Decode(script, "scan"));
         Assert.Contains("chkdsk", Decode(script, "schedule"), StringComparison.OrdinalIgnoreCase);
         Assert.True(script.Actions.Single(a => a.Id == "schedule").RequiresConfirmation);
@@ -91,8 +100,8 @@ public class ScriptCatalogTests
     public void Component_cleanup_does_not_reset_base()
     {
         string text = Decode(
-            ScriptCatalog.All.Single(s => s.Id == "com.ribanense.scripts.winsxs"),
-            "cleanup");
+            ScriptCatalog.All.Single(s => s.Id == "com.ribanense.scripts.disk-health"),
+            "winsxs");
         Assert.Contains("StartComponentCleanup", text);
         Assert.DoesNotContain("/ResetBase", text);
     }
@@ -127,9 +136,10 @@ public class ScriptCatalogTests
     [Fact]
     public void Search_index_details_mention_windows_family()
     {
-        var script = ScriptCatalog.All.Single(s => s.Id == "com.ribanense.scripts.search-index");
-        Assert.Contains(WindowsEnvironment.SearchIndexFileName, script.Details);
-        Assert.Contains(WindowsEnvironment.DisplayName, script.Details);
+        var script = ScriptCatalog.All.Single(s => s.Id == "com.ribanense.scripts.start-menu");
+        var search = script.Actions.Single(a => a.Id == "search");
+        Assert.Contains(WindowsEnvironment.SearchIndexFileName, search.Description);
+        Assert.Contains(WindowsEnvironment.DisplayName, search.Description);
     }
 
     private static string Decode(CatalogScript script, string actionId)

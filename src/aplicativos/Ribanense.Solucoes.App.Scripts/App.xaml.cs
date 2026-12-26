@@ -69,7 +69,7 @@ public partial class App : Application
         var items = new List<ScriptListItemViewModel>();
         foreach (var script in ScriptCatalog.All)
         {
-            if (script.Id == "com.ribanense.scripts.flush-dns")
+            if (script.Id == "com.ribanense.scripts.network")
             {
                 items.Add(new ScriptListItemViewModel(
                     new ScriptDefinition(
