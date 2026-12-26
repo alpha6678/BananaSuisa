@@ -18,6 +18,9 @@ artifacts/
 # Pasta local de IA (insumo de desenvolvimento, nao versionada)
 IA/
 
+# Preview local de scripts de referencia (insumo, nao versionado)
+temp_preview/
+
 # Clones de projetos parceiros (catalog/parceiros.json). Nao entram no build.
 externos/
 
