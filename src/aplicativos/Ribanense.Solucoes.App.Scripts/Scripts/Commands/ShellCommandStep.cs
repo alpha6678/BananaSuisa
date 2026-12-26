@@ -10,7 +10,8 @@ public sealed record ShellCommandStep(
     string Description,
     string Executable,
     IReadOnlyList<string> Arguments,
-    bool RequiresElevation = false)
+    bool RequiresElevation = false,
+    bool ShowWindow = false)
 {
     public string ToCommandText()
     {

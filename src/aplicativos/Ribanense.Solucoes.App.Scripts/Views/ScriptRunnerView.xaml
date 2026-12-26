@@ -1,0 +1,123 @@
+<UserControl x:Class="Ribanense.Solucoes.App.Scripts.Views.ScriptRunnerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Ribanense.Solucoes.App.Scripts.ViewModels"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:ScriptRunnerViewModel}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Style="{StaticResource Badge.Surface}">
+            <StackPanel>
+                <TextBlock FontWeight="SemiBold" FontSize="14" Text="{Binding Title}" />
+                <TextBlock Margin="0,4,0,0"
+                           Foreground="{StaticResource Brush.TextMuted}"
+                           TextWrapping="Wrap"
+                           Text="{Binding Details}" />
+                <TextBlock Margin="0,8,0,0"
+                           Foreground="{StaticResource Brush.TextMuted}"
+                           TextWrapping="Wrap"
+                           Text="{Binding ElevationHint}" />
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="1" Style="{StaticResource Badge.Surface}">
+            <StackPanel>
+                <TextBlock FontWeight="SemiBold" Margin="0,0,0,8" Text="Ações" />
+                <ItemsControl ItemsSource="{Binding Actions}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:ScriptActionViewModel}">
+                            <DockPanel Margin="0,0,0,8" LastChildFill="True">
+                                <Button DockPanel.Dock="Right"
+                                        Content="{Binding Label}"
+                                        MinWidth="140"
+                                        Style="{StaticResource Button.Accent}"
+                                        Command="{Binding DataContext.RunActionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}" />
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding Description}"
+                                               Foreground="{StaticResource Brush.TextMuted}"
+                                               TextWrapping="Wrap"
+                                               FontSize="12" />
+                                </StackPanel>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                    <Button Content="Cancelar"
+                            Style="{StaticResource Button.Base}"
+                            Command="{Binding CancelCommand}" />
+                    <Button Content="Copiar comando"
+                            Margin="8,0,0,0"
+                            Style="{StaticResource Button.Base}"
+                            Command="{Binding CopyCommandCommand}" />
+                    <Button Content="Copiar log"
+                            Margin="8,0,0,0"
+                            Style="{StaticResource Button.Base}"
+                            Command="{Binding CopyLogCommand}" />
+                    <Button Content="Cancelar reinício"
+                            Margin="8,0,0,0"
+                            Style="{StaticResource Button.Danger}"
+                            Command="{Binding CancelRestartCommand}"
+                            Visibility="{Binding ShowRestartHint, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+
+                <TextBlock Margin="0,8,0,0"
+                           Text="{Binding StatusText}"
+                           Foreground="{StaticResource Brush.TextMuted}"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="2" Style="{StaticResource Badge.Surface}">
+            <StackPanel>
+                <TextBlock FontWeight="SemiBold" Text="Comando" />
+                <Border Background="{StaticResource Brush.Background}"
+                        CornerRadius="3"
+                        Padding="8,4"
+                        Margin="0,6,0,0">
+                    <TextBlock FontFamily="Consolas"
+                               FontSize="11"
+                               Text="{Binding CommandPreview}"
+                               TextWrapping="Wrap" />
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="3"
+                Background="{StaticResource Brush.LogBg}"
+                BorderBrush="{StaticResource Brush.Border}"
+                BorderThickness="0,1,0,0">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top"
+                           Text="Terminal"
+                           Foreground="{StaticResource Brush.LogText}"
+                           Margin="12,6" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding LogLines}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}"
+                                           FontFamily="Consolas"
+                                           FontSize="12"
+                                           Foreground="{StaticResource Brush.LogText}"
+                                           Margin="12,1" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

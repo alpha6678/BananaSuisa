@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Threading;
 using Ribanense.Solucoes.App.Scripts.Configuration;
 using Ribanense.Solucoes.App.Scripts.Scripts;
+using Ribanense.Solucoes.App.Scripts.Scripts.Catalog;
 using Ribanense.Solucoes.App.Scripts.Scripts.Commands;
 using Ribanense.Solucoes.App.Scripts.Scripts.Dns;
 using Ribanense.Solucoes.App.Scripts.ViewModels;
@@ -58,21 +59,33 @@ public partial class App : Application
         _logger = new AppJsonLogWriter(_vault);
         _logger.Write(AppLogLevel.Information, "startup", $"Scripts iniciado em {paths.AppData}.");
 
+        var runner = new CommandSequenceRunner();
         var dnsViewModel = new DnsBenchmarkViewModel(
             new DnsBenchmarkService(new UdpDnsQueryProbe()),
             new NetworkDnsDetector(),
-            new CommandSequenceRunner(),
+            runner,
             _logger);
 
-        var dnsScript = new ScriptListItemViewModel(
-            new ScriptDefinition(
-                id: "com.ribanense.scripts.dns-benchmark",
-                name: "Testar melhor DNS",
-                description: "Mede a latência de servidores DNS públicos, personalizados e o DNS atual da rede, e indica o mais rápido.",
-                category: "Rede"),
-            dnsViewModel);
+        var items = new List<ScriptListItemViewModel>();
+        foreach (var script in ScriptCatalog.All)
+        {
+            if (script.Id == "com.ribanense.scripts.flush-dns")
+            {
+                items.Add(new ScriptListItemViewModel(
+                    new ScriptDefinition(
+                        id: "com.ribanense.scripts.dns-benchmark",
+                        name: "Testar melhor DNS",
+                        description: "Mede a latência de servidores DNS públicos, personalizados e o DNS atual da rede, e indica o mais rápido.",
+                        category: ScriptCatalog.CategoryRede),
+                    dnsViewModel));
+            }
 
-        var viewModel = new MainWindowViewModel(new[] { dnsScript });
+            items.Add(new ScriptListItemViewModel(
+                script,
+                new ScriptRunnerViewModel(script, runner, _logger)));
+        }
+
+        var viewModel = new MainWindowViewModel(items);
 
         var window = new MainWindow { DataContext = viewModel };
         window.Show();

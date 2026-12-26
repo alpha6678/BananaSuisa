@@ -18,6 +18,9 @@
             <DataTemplate DataType="{x:Type vm:DnsBenchmarkViewModel}">
                 <views:DnsBenchmarkView />
             </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:ScriptRunnerViewModel}">
+                <views:ScriptRunnerView />
+            </DataTemplate>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

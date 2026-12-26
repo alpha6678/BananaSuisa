@@ -32,7 +32,7 @@
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="260" MinWidth="200" MaxWidth="360" />
+                <ColumnDefinition Width="280" MinWidth="220" MaxWidth="380" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
@@ -44,9 +44,22 @@
                          BorderThickness="0"
                          Padding="0,8"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                         ItemsSource="{Binding Scripts}"
+                         ItemsSource="{Binding ScriptsView}"
                          SelectedItem="{Binding SelectedScript}"
                          ItemContainerStyle="{StaticResource ListBoxItem.Sidebar}">
+                    <ListBox.GroupStyle>
+                        <GroupStyle>
+                            <GroupStyle.HeaderTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Name}"
+                                               FontWeight="SemiBold"
+                                               FontSize="11"
+                                               Foreground="{StaticResource Brush.TextMuted}"
+                                               Margin="14,10,14,4" />
+                                </DataTemplate>
+                            </GroupStyle.HeaderTemplate>
+                        </GroupStyle>
+                    </ListBox.GroupStyle>
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:ScriptListItemViewModel}">
                             <StackPanel>
