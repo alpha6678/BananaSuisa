@@ -53,7 +53,7 @@
       "id": "com.ribanense.scripts",
       "name": "Scripts",
       "publicName": "Scripts",
-      "description": "Coleção de correções para Windows 10 e 11: sistema, Windows Update, rede, disco, interface, loja, impressão, portas COM e energia, com log em tempo real.",
+      "description": "Coleção de correções para Windows 10 e 11: sistema, Windows Update, rede, disco, interface, menu Iniciar, área remota, loja, impressão, portas COM e energia, com log em tempo real.",
       "category": "Ferramentas",
       "icon": "https://raw.githubusercontent.com/alpha6678/BananaSuisa/main/catalog/icons/scripts.png",
       "githubOwner": "alpha6678",
