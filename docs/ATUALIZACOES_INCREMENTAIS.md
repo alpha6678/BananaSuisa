@@ -21,9 +21,11 @@ A cópia instalada é uma **pasta** com `payload-manifest.json`. A cópia avulsa
 
 | Situação | O que baixa na atualização |
 |----------|----------------------------|
-| Cópia instalada (pasta, com manifesto) | Corrente de deltas; zip completo só se faltar elo ou hash |
+| Cópia instalada (pasta, com manifesto) | Se a release tiver zip: deltas; senão o `.exe` único |
 | `.exe` único, sem instalar | O `.exe` único novo, inteiro (como sempre foi) |
-| Cópia portátil (pasta com `portable.flag`) | Mesmo que a instalada: deltas |
+| Cópia portátil (pasta com `portable.flag`) | Mesmo que a instalada |
+
+O launcher **0.1.21** (e o 0.1.22) escolhe o zip sempre que ele existe e tenta mover a pasta em uso. Essa troca falha e a versão não muda. Por isso a release do launcher omite o zip: o atualizador antigo cai no caminho do `.exe`, reinicia e a versão nova recoloca a pasta em `Programs`.
 
 Fluxo da pasta:
 
