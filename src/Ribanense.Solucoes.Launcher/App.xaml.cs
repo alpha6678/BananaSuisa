@@ -81,6 +81,24 @@ public partial class App : Application
         Directory.CreateDirectory(LauncherConfig.LauncherDataRoot);
         Directory.CreateDirectory(LauncherConfig.AplicativosRoot);
 
+        // O exe único, depois de se atualizar, abre runtime\<versão>. Recoloca
+        // essa pasta em Programs para o atalho voltar a abrir a versão nova.
+        try
+        {
+            if (new LauncherSelfInstaller().TryPromoteRuntimeCopyToInstall())
+            {
+                try { _singleInstanceMutex.ReleaseMutex(); } catch { }
+                try { _singleInstanceMutex.Dispose(); } catch { }
+                _singleInstanceMutex = null;
+                Shutdown(0);
+                return;
+            }
+        }
+        catch
+        {
+            // segue na cópia atual se a promoção falhar
+        }
+
         _vault = LiteDbVault.OpenWithRetry(LauncherConfig.LauncherVaultPath);
         _logger = new AppJsonLogWriter(_vault);
         _logger.Write(AppLogLevel.Information, "startup", "Launcher iniciado.");

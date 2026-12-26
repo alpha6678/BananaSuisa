@@ -107,7 +107,7 @@ internal static class DeferredSwap
         sb.AppendLine("$cleanup = if ($hadFinal) { $old } else { '' }");
         sb.AppendLine("Note \"abrindo $entry\"");
         sb.AppendLine("try {");
-        sb.AppendLine("    Start-Process -FilePath $entry -ArgumentList @('--post-update', \"$targetPid\") -WorkingDirectory $final | Out-Null");
+        sb.AppendLine("    Start-Process -FilePath $entry -ArgumentList @('--post-update', \"$targetPid\") -WorkingDirectory $final -WindowStyle Normal | Out-Null");
         sb.AppendLine("    Note 'nova versao aberta.'");
         sb.AppendLine("} catch {");
         sb.AppendLine("    Note \"falha ao abrir a nova versao: $($_.Exception.Message)\"");

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using Ribanense.Solucoes.Launcher.Configuration;
 using Ribanense.Solucoes.PluginSDK;
+using Ribanense.Solucoes.PluginSDK.Manifest;
 using Ribanense.Solucoes.PluginSDK.Payload;
 
 namespace Ribanense.Solucoes.Launcher.Services;
@@ -20,6 +21,48 @@ public sealed class LauncherSelfInstaller
     public LauncherSelfInstaller(IInstallRegistration? registration = null)
     {
         _registration = new InstallRegistrationService(registration ?? new WindowsInstallRegistration());
+    }
+
+    /// <summary>
+    /// Depois que o exe único se atualiza, o bootstrap abre a pasta
+    /// <c>runtime\&lt;versão&gt;</c>. A cópia instalada em Programs e o atalho
+    /// ainda apontam para a versão antiga. Recoloca a pasta nova em Programs
+    /// e reabre de lá.
+    /// </summary>
+    public bool TryPromoteRuntimeCopyToInstall()
+    {
+        DeploymentContext deployment = LauncherConfig.Deployment;
+        if (deployment.Mode == DeploymentMode.Portable)
+            return false;
+
+        string installDir = DeploymentLayout.DefaultInstallDirectory;
+        if (!Directory.Exists(installDir))
+            return false;
+
+        string runtimeRoot = Path.Combine(DeploymentLayout.DefaultDataRoot, "runtime");
+        if (!IsUnderDirectory(deployment.InstallDirectory, runtimeRoot))
+            return false;
+
+        if (PathsEqual(deployment.InstallDirectory, installDir))
+            return false;
+
+        string? currentVersion = ReadManifestVersion(deployment.InstallDirectory) ?? AppVersion.ForEntry();
+        string? installedVersion = ReadManifestVersion(installDir);
+        string installExe = Path.Combine(installDir, DeploymentLayout.LauncherExecutableName);
+        bool missing = !File.Exists(installExe);
+        bool older = installedVersion is null ||
+            SemVerLoose.Compare(currentVersion, installedVersion) > 0;
+
+        if (!missing && !older)
+        {
+            return File.Exists(installExe) && StartPostUpdate(installExe, Environment.ProcessId);
+        }
+
+        LauncherDeploymentResult result = InstallFrom(
+            deployment.InstallDirectory,
+            deployment.ExecutablePath,
+            Environment.ProcessId);
+        return result.Success && result.ShutdownRequested;
     }
 
     public LauncherDeploymentResult InstallHere()
@@ -275,4 +318,24 @@ public sealed class LauncherSelfInstaller
             Path.GetFullPath(left).TrimEnd(Path.DirectorySeparatorChar),
             Path.GetFullPath(right).TrimEnd(Path.DirectorySeparatorChar),
             StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsUnderDirectory(string path, string root)
+    {
+        string full = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        string prefix = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        return full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string? ReadManifestVersion(string directory)
+    {
+        try
+        {
+            string path = Path.Combine(directory, PayloadManifest.FileName);
+            return File.Exists(path) ? PayloadManifest.Load(path).Version : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
 }

@@ -31,9 +31,18 @@ public sealed class ReleaseInfo
             string.Equals(a.Name, PayloadManifest.FileName, StringComparison.OrdinalIgnoreCase));
 
     public ReleaseAsset? ExeAsset =>
-        Assets.FirstOrDefault(a =>
+        Assets.FirstOrDefault(IsLauncherExeAsset)
+        ?? Assets.FirstOrDefault(a =>
             a.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
-            !a.Name.EndsWith(".exe.sha256", StringComparison.OrdinalIgnoreCase));
+            !a.Name.EndsWith(".exe.sha256", StringComparison.OrdinalIgnoreCase) &&
+            !IsSetupExeAsset(a));
+
+    private static bool IsLauncherExeAsset(ReleaseAsset asset) =>
+        asset.Name.StartsWith("launcher-", StringComparison.OrdinalIgnoreCase) &&
+        asset.Name.EndsWith("-win-x64.exe", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsSetupExeAsset(ReleaseAsset asset) =>
+        asset.Name.StartsWith("RibanenseSolucoesSetup-", StringComparison.OrdinalIgnoreCase);
 
     public ReleaseAsset? ExeSha256Asset =>
         ExeAsset is null
