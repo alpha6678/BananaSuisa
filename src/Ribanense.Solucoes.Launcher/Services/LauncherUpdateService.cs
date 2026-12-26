@@ -312,7 +312,6 @@ public sealed class LauncherUpdateService : ILauncherUpdateService
 
         string suffix = Guid.NewGuid().ToString("N")[..8];
         string staging = Path.Combine(parent, Path.GetFileName(finalDir) + ".new-" + suffix);
-        string oldDir = Path.Combine(parent, Path.GetFileName(finalDir) + ".old-" + suffix);
         string? installedVersion = managed ? ReadPayloadVersion(currentDir) : null;
 
         PayloadStageResult staged = await _payload.StageAsync(
@@ -339,44 +338,25 @@ public sealed class LauncherUpdateService : ILauncherUpdateService
                 $"O pacote nao contem {entryName}.");
         }
 
+        // A pasta de onde este processo roda nao pode ser renomeada: o Windows
+        // recusa mover um diretorio com DLLs mapeadas (sharing violation com o cwd
+        // dentro dela, access denied com o cwd fora). Por isso o swap roda depois
+        // que este processo encerra, por um helper independente.
         bool hadFinal = Directory.Exists(finalDir);
-        bool swapped = false;
-        try
-        {
-            if (hadFinal)
-                Directory.Move(finalDir, oldDir);
-            Directory.Move(staging, finalDir);
-            swapped = true;
+        bool runningFromTarget = PathsEqual(finalDir, currentDir);
 
-            string launched = Path.Combine(finalDir, entryName);
-            var psi = new ProcessStartInfo(launched)
-            {
-                UseShellExecute = true,
-                WorkingDirectory = finalDir
-            };
-            psi.ArgumentList.Add(PostUpdateArg);
-            psi.ArgumentList.Add(Environment.ProcessId.ToString());
-            string? cleanup = null;
-            if (hadFinal && Directory.Exists(oldDir))
-                cleanup = oldDir;
-            else if (!managed && IsLegacySingleFile(exePath))
-                cleanup = exePath;
-            if (cleanup is not null)
-                psi.ArgumentList.Add(cleanup);
-
-            if (Process.Start(psi) is null)
-                throw new InvalidOperationException("Processo novo nao iniciou.");
-        }
-        catch (Exception ex)
+        if (Process.Start(DeferredSwap.Start(finalDir, staging, entryName, hadFinal, Environment.ProcessId)) is null)
         {
-            RollbackFolderSwap(finalDir, staging, oldDir, hadFinal, swapped);
+            TryDeleteDirectory(staging);
             _log.Write(AppLogLevel.Error, "launcher.update.swap",
-                "Falha ao trocar a pasta do launcher.", ex);
-            return new LauncherUpdateResult(false, $"Falha ao aplicar a atualizacao: {ex.Message}");
+                "Nao foi possivel iniciar o helper que troca a pasta do launcher.");
+            return new LauncherUpdateResult(false,
+                "Nao foi possivel preparar a troca de arquivos. Feche o launcher e tente de novo.");
         }
 
         _log.Write(AppLogLevel.Information, "launcher.update.done",
-            $"Launcher {release.Version} aplicado em {finalDir}; reiniciando.");
+            $"Launcher {release.Version} preparado em {staging}; swap agendado" +
+            (runningFromTarget ? " (pasta em uso por este processo)." : "."));
         return new LauncherUpdateResult(true, null);
     }
 
@@ -417,43 +397,6 @@ public sealed class LauncherUpdateService : ILauncherUpdateService
         }
 
         return DeploymentLayout.LauncherExecutableName;
-    }
-
-    private static bool IsLegacySingleFile(string exePath)
-    {
-        string name = Path.GetFileName(exePath);
-        return name.StartsWith("launcher-", StringComparison.OrdinalIgnoreCase) &&
-            name.EndsWith("-win-x64.exe", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static void RollbackFolderSwap(
-        string finalDir, string staging, string oldDir, bool hadFinal, bool swapped)
-    {
-        if (!swapped)
-        {
-            TryDeleteDirectory(staging);
-            return;
-        }
-
-        try
-        {
-            if (Directory.Exists(finalDir))
-                Directory.Move(finalDir, staging);
-        }
-        catch
-        {
-            // a pasta nova ficou no lugar; nao apaga
-        }
-
-        try
-        {
-            if (hadFinal && Directory.Exists(oldDir) && !Directory.Exists(finalDir))
-                Directory.Move(oldDir, finalDir);
-        }
-        catch
-        {
-            // best effort
-        }
     }
 
     private static void TryDeleteDirectory(string path)
