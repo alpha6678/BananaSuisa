@@ -96,6 +96,28 @@ public class ProtocolTests
     {
         var cfg = new UranoProtocol().DefaultConfig("COM3");
         Assert.Equal(System.IO.Ports.StopBits.Two, cfg.StopBits);
+        Assert.Equal(9600, cfg.BaudRate);
+    }
+
+    [Fact]
+    public void Toledo_and_Filizola_default_to_2400_8N1()
+    {
+        var toledo = new ToledoProtocol().DefaultConfig("COM3");
+        var filizola = new FilizolaProtocol().DefaultConfig("COM3");
+
+        Assert.Equal(2400, toledo.BaudRate);
+        Assert.Equal(8, toledo.DataBits);
+        Assert.Equal(2400, filizola.BaudRate);
+        Assert.Equal(8, filizola.DataBits);
+    }
+
+    [Fact]
+    public void Checkout_baud_list_matches_balanca_teste()
+    {
+        Assert.Contains(14400, SerialScaleTable.CheckoutBaudRates);
+        Assert.Contains(56000, SerialScaleTable.CheckoutBaudRates);
+        Assert.Contains(57600, SerialScaleTable.CheckoutBaudRates);
+        Assert.DoesNotContain(110, SerialScaleTable.CheckoutBaudRates);
     }
 
     [Fact]

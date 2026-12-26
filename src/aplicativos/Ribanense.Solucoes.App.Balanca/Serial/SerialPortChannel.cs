@@ -66,6 +66,10 @@ public sealed class SerialPortChannel : ISerialChannel
 
         _lineError = null;
         _port = port;
+
+        // USB-serial (CH340/FTDI) precisa de um instante após DTR/RTS para a
+        // balança enxergar o host. Sem isso o primeiro ENQ cai no vazio.
+        Thread.Sleep(200);
     }
 
     public void Write(ReadOnlySpan<byte> data)

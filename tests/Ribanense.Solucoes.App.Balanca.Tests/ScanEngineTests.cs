@@ -80,6 +80,9 @@ public class ScanEngineTests
         // Modo normal guiado pelo protocolo é enxuto (não é o produto cartesiano).
         Assert.True(normal.Count <= 20, $"normal={normal.Count}");
         Assert.True(deep.Count > normal.Count * 10);
+        Assert.Equal(2400, model.DefaultConfig("COM3").BaudRate);
+        Assert.Contains(normal, c => c.BaudRate == 2400 && c.DataBits == 8);
+        Assert.DoesNotContain(normal, c => c.BaudRate == 14400);
     }
 
     [Fact]
@@ -92,8 +95,10 @@ public class ScanEngineTests
         var candidates = engine.BuildCandidates(model, new[] { "COM3" }, options);
 
         var low = candidates.First(c => c.BaudRate == 300);
+        var mid = candidates.First(c => c.BaudRate == 2400);
         var high = candidates.First(c => c.BaudRate == 9600);
         Assert.True(low.TimeoutMs > high.TimeoutMs);
+        Assert.True(mid.TimeoutMs > high.TimeoutMs);
     }
 
     [Fact]

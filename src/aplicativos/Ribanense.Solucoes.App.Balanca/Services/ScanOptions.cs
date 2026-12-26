@@ -3,13 +3,13 @@ using System.IO.Ports;
 namespace Ribanense.Solucoes.App.Balanca.Services;
 
 /// <summary>
-/// Parâmetros da varredura automática. O modo normal é guiado pelo protocolo:
-/// testa o default do modelo e um pequeno conjunto de bauds/formatos plausíveis.
-/// <see cref="Deep"/> amplia para o produto cartesiano completo (casos difíceis).
+/// Parâmetros da varredura automática. O modo normal percorre a tabela documentada
+/// do modelo (<see cref="Domain.SerialScaleTable"/>). <see cref="Deep"/> amplia para
+/// o produto cartesiano completo (casos difíceis).
 /// </summary>
 public sealed class ScanOptions
 {
-    public int TimeoutMsPerAttempt { get; init; } = 1500;
+    public int TimeoutMsPerAttempt { get; init; } = 3000;
 
     public bool Deep { get; init; }
 
@@ -17,7 +17,7 @@ public sealed class ScanOptions
     public bool StopOnConfidentHit { get; init; } = true;
 
     public IReadOnlyList<int> BaudRates => Deep
-        ? new[] { 9600, 4800, 19200, 2400, 38400, 57600, 115200, 1200, 600, 300, 110 }
+        ? new[] { 9600, 4800, 19200, 2400, 14400, 38400, 56000, 57600, 115200, 1200, 600, 300, 110 }
         : new[] { 9600, 4800, 2400, 19200 };
 
     /// <summary>Formatos (data/paridade/stop) comuns testados no modo normal.</summary>

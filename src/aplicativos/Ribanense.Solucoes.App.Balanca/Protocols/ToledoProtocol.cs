@@ -15,5 +15,5 @@ public sealed class ToledoProtocol : DelimitedWeightProtocol
     public override string DisplayName => "Toledo";
 
     public override SerialConfig DefaultConfig(string port) =>
-        Config(port, 9600, 8, Parity.None, StopBits.One);
+        Config(port, 2400, 8, Parity.None, StopBits.One);
 }

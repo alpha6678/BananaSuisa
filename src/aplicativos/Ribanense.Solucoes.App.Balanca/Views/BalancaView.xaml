@@ -106,6 +106,42 @@
                         </StackPanel>
                     </DockPanel>
 
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <StackPanel Grid.Row="0" Grid.Column="0">
+                            <TextBlock Style="{StaticResource Label.Field}" Text="Baud rate" />
+                            <ComboBox ItemsSource="{Binding BaudRateOptions}" SelectedItem="{Binding BaudRate}" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="0" Grid.Column="2">
+                            <TextBlock Style="{StaticResource Label.Field}" Text="Data bits" />
+                            <ComboBox ItemsSource="{Binding DataBitsOptions}" SelectedItem="{Binding DataBits}" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,8,0,0">
+                            <TextBlock Style="{StaticResource Label.Field}" Text="Paridade" />
+                            <ComboBox ItemsSource="{Binding ParityOptions}" SelectedItem="{Binding Parity}" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,8,0,0">
+                            <TextBlock Style="{StaticResource Label.Field}" Text="Stop bits" />
+                            <ComboBox ItemsSource="{Binding StopBitsOptions}" SelectedItem="{Binding StopBits}" />
+                        </StackPanel>
+                    </Grid>
+                    <WrapPanel Margin="0,8,0,0">
+                        <Button Content="Salvar padrão deste modelo"
+                                Style="{StaticResource Button.Base}" Margin="0,0,8,8"
+                                Command="{Binding SaveProfileCommand}" />
+                        <Button Content="Procurar a balança"
+                                Style="{StaticResource Button.Accent}" Margin="0,0,8,8"
+                                Command="{Binding FindScaleCommand}" />
+                    </WrapPanel>
+
                     <!-- PASSO 3: testar -->
                     <TextBlock Style="{StaticResource Step.Header}" Margin="0,16,0,4" Text="3. Testar a leitura" />
                     <WrapPanel>
@@ -131,7 +167,7 @@
                         <StackPanel>
                             <TextBlock Text="{Binding Advice}" TextWrapping="Wrap" Foreground="{StaticResource Brush.Text}" />
                             <WrapPanel Margin="0,8,0,0">
-                                <Button Content="Tentar outras configurações" Style="{StaticResource Button.Accent}"
+                                <Button Content="Detectar nesta porta" Style="{StaticResource Button.Accent}"
                                         Margin="0,0,8,0"
                                         Command="{Binding StartScanCommand}" />
                                 <Button Content="Parar" Style="{StaticResource Button.Base}"
@@ -193,7 +229,7 @@
                                       Content="Varredura profunda (mais bauds/paridades/stop bits)" />
 
                             <WrapPanel Margin="0,12,0,0">
-                                <Button Content="Varrer combinações agora" Style="{StaticResource Button.Base}" Margin="0,0,8,0"
+                                <Button Content="Detectar nesta porta" Style="{StaticResource Button.Base}" Margin="0,0,8,0"
                                         Command="{Binding StartScanCommand}" />
                                 <Button Content="Parar" Style="{StaticResource Button.Base}"
                                         Command="{Binding StopScanCommand}" />

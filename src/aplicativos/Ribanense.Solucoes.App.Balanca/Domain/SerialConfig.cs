@@ -13,7 +13,7 @@ public sealed record SerialConfig(
     Parity Parity,
     StopBits StopBits,
     Handshake Handshake,
-    int TimeoutMs = 2000)
+    int TimeoutMs = 3000)
 {
     public static SerialConfig Default(string port = "COM1") =>
         new(port, 9600, 8, Parity.None, StopBits.One, Handshake.None);

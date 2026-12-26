@@ -52,7 +52,7 @@ public sealed class BalancaReader : IDisposable
             throw new InvalidOperationException("Ative a balança antes de ler o peso.");
 
         var protocol = _protocol;
-        var options = SerialReadOptions.FromConfig(_config);
+        var options = SerialReadOptions.FromConfig(_config, protocol.Key);
         return Task.Run(() => SerialWeightReader.Read(channel, protocol, options, ct), ct);
     }
 

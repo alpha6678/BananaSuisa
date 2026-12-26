@@ -55,11 +55,10 @@ public sealed class ScanEngine
             }
             else
             {
-                // 2) Bauds documentados × formatos plausíveis, sem handshake.
-                foreach (int baud in options.BaudRates)
-                foreach (var (dataBits, parity, stopBits) in options.FramingProfiles)
+                // 2) Tabela documentada do modelo, sem cruzar todos os bauds do combo.
+                foreach (var candidate in SerialScaleTable.CandidatesFor(model.Key, port))
                 {
-                    Add(new SerialConfig(port, baud, dataBits, parity, stopBits, Handshake.None, TimeoutFor(baud, options)));
+                    Add(candidate with { TimeoutMs = TimeoutFor(candidate.BaudRate, options) });
                 }
             }
         }
@@ -75,8 +74,9 @@ public sealed class ScanEngine
     /// <summary>Timeout por tentativa adaptado ao baud: bauds baixos precisam de mais tempo.</summary>
     private static int TimeoutFor(int baud, ScanOptions options)
     {
-        int baseTimeout = options.TimeoutMsPerAttempt;
-        if (baud is <= 0 or >= 2400) return baseTimeout;
+        int baseTimeout = Math.Max(options.TimeoutMsPerAttempt, 3000);
+        if (baud <= 0 || baud > 2400) return baseTimeout;
+        if (baud == 2400) return (int)(baseTimeout * 1.5);
         // Um frame curto a 300 baud já custa centenas de ms; dobra o orçamento abaixo de 2400.
         return baseTimeout * 2;
     }
@@ -94,7 +94,7 @@ public sealed class ScanEngine
             {
                 channel = _factory.Create();
                 channel.Open(config);
-                var options = SerialReadOptions.FromConfig(config);
+                var options = SerialReadOptions.FromConfig(config, model.Protocol.Key);
                 var outcome = SerialWeightReader.Read(channel, model.Protocol, options, ct);
                 bool success = outcome.Reading.HasResponse;
                 string? error = success ? null : outcome.Diagnostics.Reason;

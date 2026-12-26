@@ -48,6 +48,8 @@ public sealed class BalancaViewModel : ObservableObject, IDisposable
         ToggleMonitorCommand = new RelayCommand(ToggleMonitor, () => IsActive);
         ClearCommand = new RelayCommand(ClearReadout);
         UseSuggestedConfigCommand = new RelayCommand(ApplySuggestedConfig, () => !IsActive && !IsScanning);
+        SaveProfileCommand = new RelayCommand(SaveCurrentProfile, () => !IsScanning);
+        FindScaleCommand = new AsyncRelayCommand(_ => FindScaleAsync(), _ => CanStartScan);
 
         StartScanCommand = new AsyncRelayCommand(_ => StartFullScanAsync(), _ => CanStartScan);
         StopScanCommand = new RelayCommand(StopScan, () => IsScanning || IsStepping);
@@ -93,8 +95,7 @@ public sealed class BalancaViewModel : ObservableObject, IDisposable
     public IReadOnlyList<BalancaModel> Models { get; }
     public ObservableCollection<SerialPortInfo> Ports { get; } = new();
 
-    public IReadOnlyList<int> BaudRateOptions { get; } =
-        new[] { 110, 300, 600, 1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200 };
+    public IReadOnlyList<int> BaudRateOptions { get; } = SerialScaleTable.CheckoutBaudRates;
 
     public IReadOnlyList<int> DataBitsOptions { get; } = new[] { 5, 6, 7, 8 };
     public IReadOnlyList<Parity> ParityOptions { get; } = Enum.GetValues<Parity>();
@@ -189,7 +190,7 @@ public sealed class BalancaViewModel : ObservableObject, IDisposable
         set { if (SetProperty(ref _handshake, value)) UpdateSuggestedConfigText(); }
     }
 
-    private int _timeoutMs = 2000;
+    private int _timeoutMs = 3000;
     public int TimeoutMs { get => _timeoutMs; set => SetProperty(ref _timeoutMs, value); }
 
     private string _currentConfigText = "";
@@ -310,6 +311,8 @@ public sealed class BalancaViewModel : ObservableObject, IDisposable
     public ICommand ToggleMonitorCommand { get; }
     public ICommand ClearCommand { get; }
     public ICommand UseSuggestedConfigCommand { get; }
+    public ICommand SaveProfileCommand { get; }
+    public ICommand FindScaleCommand { get; }
     public ICommand StartScanCommand { get; }
     public ICommand StopScanCommand { get; }
     public ICommand StartStepCommand { get; }
@@ -400,6 +403,79 @@ public sealed class BalancaViewModel : ObservableObject, IDisposable
         UpdateSuggestedConfigText();
         Advice = "";
         Log($"Configuração documentada restaurada: {suggested.ShortDescription}.");
+    }
+
+    private void SaveCurrentProfile()
+    {
+        var config = BuildConfig();
+        _profiles.Save(SelectedModel.Key, config);
+        Advice = "";
+        Log($"Padrão salvo para {SelectedModel.DisplayName}: {config.ShortDescription}.");
+    }
+
+    /// <summary>
+    /// Procura a balança nas portas USB-serial e COM nativa, ignorando Bluetooth/TEF.
+    /// Em cada porta testa só o padrão do modelo, não a tabela inteira.
+    /// </summary>
+    private async Task FindScaleAsync()
+    {
+        var ports = Ports
+            .Where(p => !p.IsBluetooth && !p.IsBusy && p.Kind is SerialPortKind.UsbSerial or SerialPortKind.Nativa or SerialPortKind.Desconhecida or SerialPortKind.Simulada)
+            .Select(p => p.Port)
+            .ToList();
+
+        if (ports.Count == 0)
+        {
+            Log("Nenhuma porta candidata a balança (USB-serial ou COM nativa) está livre.");
+            return;
+        }
+
+        var model = SelectedModel;
+        var engine = new ScanEngine(FactoryFor(model));
+        IsScanning = true;
+        _scanCts = new CancellationTokenSource();
+        ScanResults.Clear();
+        HasScanResults = false;
+        Log($"Procurando {model.DisplayName} em {ports.Count} porta(s), só no padrão {model.DefaultConfig("COM").ShortDescription}.");
+
+        try
+        {
+            foreach (string port in ports)
+            {
+                _scanCts.Token.ThrowIfCancellationRequested();
+                var config = model.DefaultConfig(port) with { TimeoutMs = Math.Max(TimeoutMs, 3000) };
+                ScanProgress = $"Procurando em {config.ShortDescription}...";
+                var result = await engine.ProbeAsync(model, config, _scanCts.Token).ConfigureAwait(true);
+                if (!result.Reading.HasResponse)
+                {
+                    Log($"[{port}] sem resposta no padrão do modelo.");
+                    continue;
+                }
+
+                ScanResults.Add(result);
+                HasScanResults = true;
+                ApplyAndSave(result.Config);
+                ShowReading(result.Reading);
+                ScanProgress = $"Balança encontrada em {result.Config.ShortDescription}.";
+                Log(ScanProgress);
+                return;
+            }
+
+            ScanProgress = "Nenhuma porta respondeu no padrão do modelo.";
+            Advice = "Nenhuma COM candidata respondeu. Escolha a porta e use \"Detectar nesta porta\" para testar a tabela do modelo.";
+            Log(ScanProgress);
+        }
+        catch (OperationCanceledException)
+        {
+            ScanProgress = "Busca cancelada.";
+            Log(ScanProgress);
+        }
+        finally
+        {
+            _scanCts?.Dispose();
+            _scanCts = null;
+            IsScanning = false;
+        }
     }
 
     private void ApplyConfig(SerialConfig cfg)
@@ -503,8 +579,8 @@ public sealed class BalancaViewModel : ObservableObject, IDisposable
         }
 
         string port = SelectedPort?.Port ?? "a porta";
-        Advice = $"A balança não respondeu em {CurrentConfigText}. Use \"Tentar outras configurações\" " +
-                 $"para testar as combinações conhecidas de {SelectedModel.DisplayName} em {port}.";
+        Advice = $"A balança não respondeu em {CurrentConfigText}. Use \"Detectar nesta porta\" " +
+                 $"para testar a tabela serial de {SelectedModel.DisplayName} em {port}.";
     }
 
     private void ToggleMonitor()
@@ -582,7 +658,7 @@ public sealed class BalancaViewModel : ObservableObject, IDisposable
         if (ports.Count == 0) { Log("Sem portas para varrer."); return; }
 
         var model = SelectedModel;
-        var options = new ScanOptions { Deep = DeepScan, TimeoutMsPerAttempt = Math.Max(400, Math.Min(TimeoutMs, 3000)) };
+        var options = new ScanOptions { Deep = DeepScan, TimeoutMsPerAttempt = Math.Max(3000, Math.Min(TimeoutMs, 8000)) };
         var engine = new ScanEngine(FactoryFor(model));
         var candidates = engine.BuildCandidates(model, ports, options);
 
@@ -671,7 +747,7 @@ public sealed class BalancaViewModel : ObservableObject, IDisposable
         var ports = GetPortsToScan();
         if (ports.Count == 0) { Log("Sem portas para varrer."); return; }
 
-        var options = new ScanOptions { Deep = DeepScan, TimeoutMsPerAttempt = Math.Max(400, Math.Min(TimeoutMs, 3000)) };
+        var options = new ScanOptions { Deep = DeepScan, TimeoutMsPerAttempt = Math.Max(3000, Math.Min(TimeoutMs, 8000)) };
         var engine = new ScanEngine(FactoryFor(SelectedModel));
         _stepCandidates = engine.BuildCandidates(SelectedModel, ports, options);
         _stepIndex = -1;

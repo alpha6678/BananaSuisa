@@ -35,12 +35,6 @@ public static class SerialWeightReader
             channel.DiscardInBuffer();
 
         int bytesSent = 0;
-        if (request.Length > 0)
-        {
-            channel.Write(request);
-            bytesSent = request.Length;
-        }
-
         var accumulated = new List<byte>(BufferChunk);
         var chunk = new byte[BufferChunk];
         var sw = Stopwatch.StartNew();
@@ -48,10 +42,26 @@ public static class SerialWeightReader
         long lastByteMs = 0;
         string? lineError = null;
 
+        if (request.Length > 0)
+        {
+            channel.Write(request);
+            bytesSent = request.Length;
+            // ACBr espera ~200 ms após o ENQ (Urano no campo chegou a 600 ms).
+            // Continuamos lendo durante a pausa para não perder resposta imediata.
+            WaitForSettle(channel, options, accumulated, chunk, sw, ref firstByteMs, ref lastByteMs, ref lineError, ct);
+        }
+
         WeightReading? parsed = null;
         FrameConfidence confidence = FrameConfidence.None;
 
-        while (true)
+        if (accumulated.Count > 0
+            && TryParse(protocol, accumulated, isFinal: false, out var early, out var earlyConfidence))
+        {
+            parsed = early;
+            confidence = earlyConfidence;
+        }
+
+        while (parsed is null)
         {
             ct.ThrowIfCancellationRequested();
             long elapsed = sw.ElapsedMilliseconds;
@@ -159,6 +169,36 @@ public static class SerialWeightReader
         }
 
         return false;
+    }
+
+    private static void WaitForSettle(
+        ISerialChannel channel,
+        SerialReadOptions options,
+        List<byte> accumulated,
+        byte[] chunk,
+        Stopwatch sw,
+        ref long? firstByteMs,
+        ref long lastByteMs,
+        ref string? lineError,
+        CancellationToken ct)
+    {
+        int settle = Math.Clamp(options.RequestSettleMs, 0, Math.Max(0, options.TotalTimeoutMs));
+        while (sw.ElapsedMilliseconds < settle)
+        {
+            ct.ThrowIfCancellationRequested();
+            int n = channel.Read(chunk, 0, chunk.Length);
+            lineError ??= channel.DrainLineError();
+            if (n > 0)
+            {
+                firstByteMs ??= sw.ElapsedMilliseconds;
+                lastByteMs = sw.ElapsedMilliseconds;
+                Append(accumulated, chunk, n);
+            }
+            else
+            {
+                Thread.Sleep(5);
+            }
+        }
     }
 
     private static void Append(List<byte> accumulated, byte[] chunk, int count)
