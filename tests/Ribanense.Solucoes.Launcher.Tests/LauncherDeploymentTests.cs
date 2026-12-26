@@ -50,6 +50,26 @@ public class LauncherDeploymentTests
     }
 
     [Fact]
+    public void Exe_asset_prefers_launcher_over_setup()
+    {
+        var release = new ReleaseInfo
+        {
+            Tag = "launcher-v1.0.1",
+            Version = "1.0.1",
+            Name = "Launcher",
+            IsPrerelease = false,
+            PublishedAtUtc = DateTime.UtcNow,
+            Assets = new[]
+            {
+                new ReleaseAsset { Name = "RibanenseSolucoesSetup-1.0.1.exe", DownloadUrl = "https://example.com/s.exe", Size = 1 },
+                new ReleaseAsset { Name = "launcher-1.0.1-win-x64.exe", DownloadUrl = "https://example.com/l.exe", Size = 1 }
+            }
+        };
+
+        Assert.Equal("launcher-1.0.1-win-x64.exe", release.ExeAsset!.Name);
+    }
+
+    [Fact]
     public void HasPayloadManifest_detects_managed_folder()
     {
         using var managed = new TempFolder();
