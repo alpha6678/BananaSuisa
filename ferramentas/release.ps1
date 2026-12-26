@@ -291,11 +291,11 @@ try {
         $extraAssets += @(Get-ChildItem -LiteralPath $outDir -File -Filter 'delta-from-*' | ForEach-Object { $_.FullName })
     }
     if ($kind -eq 'launcher') {
-        $zipAsset = Join-Path $outDir "launcher-$Version-win-x64.zip"
-        if (Test-Path -LiteralPath $zipAsset) {
-            $extraAssets += $zipAsset
-            $extraAssets += "$zipAsset.sha256"
-        }
+        # O launcher 0.1.21/0.1.22, se achar um .zip na release, tenta renomear a
+        # pasta com o processo aberto. O Windows recusa e a atualizacao nao reinicia.
+        # Sem o zip, esse atualizador troca o .exe unico, que o Windows permite.
+        # O zip continua sendo gerado no publish para o delta da versao seguinte.
+        Write-Host "Launcher: zip omitido nesta release para o atualizador antigo conseguir trocar o exe." -ForegroundColor Yellow
         $setupAsset = Join-Path $outDir "RibanenseSolucoesSetup-$Version.exe"
         if (Test-Path -LiteralPath $setupAsset) {
             $extraAssets += $setupAsset
