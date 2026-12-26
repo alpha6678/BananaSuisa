@@ -20,11 +20,12 @@ O app é um roteiro, não um painel de parâmetros. A varredura de combinações
 2. **Modelo da balança** — o usuário identifica a marca gravada no equipamento e o app
    aplica a configuração serial documentada daquele protocolo (ou o perfil já salvo).
 3. **Testar a leitura** — `Ativar` → `Ler peso` / `Monitorar`. Se não responder, o app
-   oferece **testar outras configurações** do mesmo modelo, restrito à porta escolhida.
+   oferece **Detectar nesta porta**, que percorre a tabela serial do modelo na COM escolhida.
 
-Os parâmetros seriais individuais (baud, paridade, stop bits, handshake), a varredura em
-todas as portas, a varredura profunda e o teste passo a passo ficam recolhidos no painel
-**Avançado**, para os casos que fogem do documentado.
+Baud, data bits, paridade e stop bits ficam no passo 2, na lista de checkout
+(`1200, 2400, 4800, 9600, 14400, 19200, 38400, 56000, 57600, 115200`). Handshake,
+timeout, varredura em todas as portas, varredura profunda e o teste passo a passo
+ficam no painel **Avançado**.
 
 ## Cenário de checkout: qual COM é a balança?
 
@@ -84,6 +85,12 @@ Por isso o leitor separa três orçamentos de tempo (`SerialReadOptions`):
 - **primeiro byte** (`FirstByteTimeoutMs`): quanto esperar até a resposta começar;
 - **intervalo entre bytes** (`InterByteTimeoutMs`): estimado a partir do baud, com folga;
 - **teto total** (`TotalTimeoutMs`).
+- **pausa após ENQ** (`RequestSettleMs`): 200 ms no Toledo/Filizola, 600 ms na Urano,
+  como o ACBr e os relatos de campo. A leitura continua durante a pausa, para não
+  perder resposta imediata.
+
+Depois de abrir a COM o app espera ~200 ms com DTR/RTS ligados, para o adaptador
+USB-serial estabilizar. O timeout padrão de leitura é 3000 ms.
 
 O monitor contínuo atualiza a UI em cadência (~150 ms) — isso é ritmo de exibição, não a
 latência da serial.
@@ -113,8 +120,8 @@ A coluna "Config sugerida" é o que o passo 2 aplica ao selecionar o modelo, vin
 
 | Modelo        | Protocolo         | Config sugerida | Framing / formato                         | Confiança     |
 |---------------|-------------------|-----------------|-------------------------------------------|---------------|
-| Toledo (Prix/9094) | `ToledoProtocol`     | 9600 8N1 | ENQ → `STX PPPPP ETX`, 3 casas implícitas | Documentado   |
-| Filizola      | `FilizolaProtocol`   | 9600 8N1 | ENQ → `STX PPPPP ETX`                      | Documentado   |
+| Toledo (Prix/9094) | `ToledoProtocol`     | **2400 8N1** | ENQ → `STX PPPPP ETX`, 3 casas implícitas | Documentado   |
+| Filizola      | `FilizolaProtocol`   | **2400 8N1** | ENQ → `STX PPPPP ETX`                      | Documentado   |
 | Toledo 2180   | `Toledo2180Protocol` | 9600 8N1 | Linha term. CR, marcador `0x60` + 6 díg.  | Documentado¹  |
 | Urano / Urano POP | `UranoProtocol`  | **9600 8N2** | STX/ETX **ou** texto `PESO: x,yzkg` | Documentado   |
 | Automático / Genérico | `GenericHeuristicProtocol` | 9600 8N1 | Heurística (STX ou decimal explícito) | **Experimental** |
@@ -132,9 +139,12 @@ outro rótulo, até existir fixture/manual e teste real.
 - Só lista **portas presentes** (sem COM1–COM12 fantasmas).
 - Por padrão a varredura fica **restrita à porta escolhida no passo 1**; abrir para todas
   as portas é uma opção explícita do painel Avançado (`ScanAllPorts`).
-- Candidatos são **guiados pelo protocolo**: default do modelo primeiro, depois bauds
-  documentados × formatos plausíveis. O modo **profundo** expande para o produto cartesiano.
-- Timeout por tentativa é **adaptado ao baud** (bauds baixos ganham mais tempo).
+- Candidatos são a **tabela documentada do modelo** (`SerialScaleTable`): Toledo
+  2400/4800/9600 em 8N1, depois 8E1 e 7E1; Filizola 2400/4800/9600/19200/1200 8N1;
+  Urano 9600 8N2 e 8N1. O modo **profundo** expande para o produto cartesiano.
+- **Procurar a balança** testa só o padrão do modelo nas portas USB-serial e COM nativa,
+  ignorando Bluetooth/TEF.
+- Timeout por tentativa é **adaptado ao baud** (2400 e abaixo ganham mais tempo).
 - Para no primeiro **hit de alta confiança e estável** (configurável).
 - Mostra **estimativa de duração** antes de iniciar e ranqueia por frame/confiança válida.
 - O resultado escolhido (`Usar`) vira o perfil salvo do modelo (`ProfileStore`) e volta a
