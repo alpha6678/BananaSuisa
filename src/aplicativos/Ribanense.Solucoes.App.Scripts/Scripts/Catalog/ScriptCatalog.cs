@@ -17,6 +17,7 @@ public static class ScriptCatalog
     public const string CategoryLoja = "Loja e aplicativos";
     public const string CategoryDispositivos = "Impressão e dispositivos";
     public const string CategoryCheckout = "Checkout";
+    public const string CategoryRemoto = "Área remota";
     public const string CategoryEnergia = "Energia";
 
     public static IReadOnlyList<CatalogScript> All { get; } = Build();
@@ -40,6 +41,7 @@ public static class ScriptCatalog
             CleanTempFiles(),
             OpenDiskCleanup(),
             RestartExplorer(),
+            RepairStartMenu(),
             RebuildIconCache(),
             ClearFontCache(),
             RebuildSearchIndex(),
@@ -51,6 +53,7 @@ public static class ScriptCatalog
             RestartBluetooth(),
             DisableUsbSelectiveSuspend(),
             CleanComPorts(),
+            RepairRdpFileTransfer(),
             BatteryReport(),
             EnergyReport(),
             SleepStudy(),
@@ -291,6 +294,21 @@ public static class ScriptCatalog
                 () => Steps(Ps("Reiniciar Explorer", RestartExplorerScript, elevate: false))),
         });
 
+    private static CatalogScript RepairStartMenu() => new(
+        id: "com.ribanense.scripts.start-menu",
+        name: "Reparar o menu Iniciar",
+        description: "Reinicia o host do menu Iniciar, limpa o cache de estado e registra de novo os pacotes da interface.",
+        category: CategoryInterface,
+        details: "Use quando o botão Iniciar não abre ou trava. A barra de tarefas some por alguns segundos. Requer administrador.",
+        requiresElevation: true,
+        actions: new[]
+        {
+            Action("repair", "Reparar menu Iniciar", "Encerra o host do Iniciar, limpa LocalState, registra os pacotes e religa o Explorer.",
+                () => Steps(Ps("Reparar menu Iniciar", StartMenuScript, elevate: true)),
+                requiresConfirmation: true,
+                confirmationMessage: "O menu Iniciar e o Explorer serão reiniciados. Continuar?"),
+        });
+
     private static CatalogScript RebuildIconCache() => new(
         id: "com.ribanense.scripts.icon-cache",
         name: "Reconstruir ícones e miniaturas",
@@ -459,6 +477,24 @@ public static class ScriptCatalog
                 confirmationMessage: "Zerar o mapa COM renumera todas as portas seriais deste computador e exige reinício. Continuar?",
                 requiresRestart: true,
                 isDestructive: true),
+        });
+
+    private static CatalogScript RepairRdpFileTransfer() => new(
+        id: "com.ribanense.scripts.rdp-files",
+        name: "Transferir arquivo pela área remota",
+        description: "Diagnostica e religa a cópia de arquivos na Área de Trabalho Remota quando só o ícone chega.",
+        category: CategoryRemoto,
+        details: "O RDP manda primeiro o nome e o ícone; o conteúdo só vem depois, pelo rdpclip. Sem diálogo e sem erro, o canal de arquivos travou, a unidade do cliente está bloqueada ou o arquivo passa de 2 GB. Rode o diagnóstico no PC remoto. No cliente, marque Área de Transferência e Unidades no mstsc e reconecte.",
+        actions: new[]
+        {
+            Action("diagnose", "Diagnosticar", "Mostra sessão, rdpclip, políticas de clipboard/unidade e discos \\\\tsclient.",
+                () => Steps(Ps("Diagnosticar transferência RDP", RdpDiagnoseScript, elevate: false))),
+            Action("restart-clip", "Reiniciar área de transferência", "Encerra e abre de novo o rdpclip.exe desta sessão.",
+                () => Steps(Ps("Reiniciar rdpclip", RdpRestartClipScript, elevate: false))),
+            Action("allow-files", "Liberar cópia de arquivos", "Remove o bloqueio local de clipboard e de unidades da Área de Trabalho Remota.",
+                () => Steps(Ps("Liberar arquivos no RDP", RdpAllowFilesScript, elevate: true)),
+                requiresConfirmation: true,
+                confirmationMessage: "Clipboard e unidades da Área de Trabalho Remota serão liberados neste computador. Uma política de domínio pode voltar a bloquear. Continuar?"),
         });
 
     private static CatalogScript BatteryReport() => ReportScript(
@@ -715,6 +751,43 @@ public static class ScriptCatalog
         Write-Output 'Explorer reiniciado.'
         """;
 
+    private const string StartMenuScript = """
+        $ErrorActionPreference = 'Continue'
+        Write-Output '1/5 Encerrando processos do menu Iniciar...'
+        foreach ($name in @('StartMenuExperienceHost', 'ShellExperienceHost', 'SearchHost', 'TextInputHost')) {
+            Stop-Process -Name $name -Force -ErrorAction SilentlyContinue
+        }
+        Write-Output '2/5 Limpando cache de estado do menu Iniciar...'
+        $localState = Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\LocalState'
+        if (Test-Path -LiteralPath $localState) {
+            Get-ChildItem -LiteralPath $localState -Force -ErrorAction SilentlyContinue |
+                Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        Write-Output '3/5 Registrando pacotes da interface...'
+        foreach ($pkg in @(
+            'Microsoft.Windows.StartMenuExperienceHost',
+            'Microsoft.Windows.ShellExperienceHost',
+            'Microsoft.UI.Xaml.CBS',
+            'MicrosoftWindows.Client.CBS')) {
+            Get-AppxPackage -AllUsers $pkg -ErrorAction SilentlyContinue | ForEach-Object {
+                $manifest = Join-Path $_.InstallLocation 'AppXManifest.xml'
+                if (Test-Path -LiteralPath $manifest) {
+                    Write-Output ("Registrando {0}" -f $_.PackageFullName)
+                    Add-AppxPackage -DisableDevelopmentMode -Register $manifest -ErrorAction SilentlyContinue
+                }
+            }
+        }
+        Write-Output '4/5 Conferindo servicos AppXSvc e StateRepository...'
+        foreach ($svc in @('AppXSvc', 'StateRepository')) {
+            Start-Service -Name $svc -ErrorAction SilentlyContinue
+        }
+        Write-Output '5/5 Reiniciando o Explorer...'
+        Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Seconds 2
+        Start-Process explorer.exe
+        Write-Output 'Menu Iniciar reparado. Teste o botao Iniciar.'
+        """;
+
     private const string IconCacheScript = """
         $ErrorActionPreference = 'Continue'
         & ie4uinit.exe -show
@@ -901,5 +974,135 @@ public static class ScriptCatalog
         $zero = [byte[]](0,0,0,0,0,0,0,0)
         Set-ItemProperty -Path $regPath -Name 'ComDB' -Value $zero -Type Binary -Force
         Write-Output 'ComDB zerado. Reinicie o computador e reconecte a balanca.'
+        """;
+
+    private const string RdpDiagnoseScript = """
+        $ErrorActionPreference = 'Continue'
+        function Get-Dword($path, $name) {
+            try {
+                $item = Get-ItemProperty -LiteralPath $path -Name $name -ErrorAction Stop
+                return $item.$name
+            } catch {
+                return $null
+            }
+        }
+        function Format-Flag($value, $blockedWhenOne) {
+            if ($null -eq $value) { return 'nao configurado' }
+            if ($blockedWhenOne -and [int]$value -eq 1) { return ("{0} (bloqueado)" -f $value) }
+            return [string]$value
+        }
+
+        $session = $env:SESSIONNAME
+        Write-Output ("Sessao: {0}" -f $session)
+        if ($session -like 'RDP*') {
+            Write-Output 'Este processo esta dentro de uma sessao remota. O rdpclip daqui e o que transfere o arquivo.'
+        } else {
+            Write-Output 'Sessao local. Se o arquivo falha no PC remoto, rode este diagnostico la dentro da area remota.'
+        }
+
+        $clips = @(Get-Process -Name rdpclip -ErrorAction SilentlyContinue)
+        if ($clips.Count -eq 0) {
+            Write-Output 'rdpclip.exe: nao esta em execucao nesta sessao.'
+        } else {
+            foreach ($p in $clips) {
+                Write-Output ("rdpclip.exe: PID {0} sessao {1}" -f $p.Id, $p.SessionId)
+            }
+        }
+
+        $term = Get-Service TermService -ErrorAction SilentlyContinue
+        if ($term) {
+            Write-Output ("TermService: {0}" -f $term.Status)
+        }
+
+        $policy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services'
+        $rdpTcp = 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp'
+        Write-Output ("Politica fDisableClip: {0}" -f (Format-Flag (Get-Dword $policy 'fDisableClip') $true))
+        Write-Output ("Politica fDisableCdm: {0}" -f (Format-Flag (Get-Dword $policy 'fDisableCdm') $true))
+        Write-Output ("RDP-Tcp fDisableClip: {0}" -f (Format-Flag (Get-Dword $rdpTcp 'fDisableClip') $true))
+        Write-Output ("RDP-Tcp fDisableCdm: {0}" -f (Format-Flag (Get-Dword $rdpTcp 'fDisableCdm') $true))
+
+        $tsclient = @(Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue |
+            Where-Object { $_.DisplayRoot -like '\\tsclient\*' })
+        if ($tsclient.Count -eq 0) {
+            Write-Output 'Unidades \\tsclient: nenhuma. Sem redirecionamento de unidade a copia de arquivo costuma falhar em silencio.'
+        } else {
+            foreach ($d in $tsclient) {
+                Write-Output ("Unidade redirecionada: {0} -> {1}" -f $d.Name, $d.DisplayRoot)
+            }
+        }
+
+        Write-Output ''
+        Write-Output 'Quando so o icone chega e a janela de copia nao abre:'
+        Write-Output '- o rdpclip anunciou o arquivo, mas o conteudo nao veio;'
+        Write-Output '- texto pode continuar colando;'
+        Write-Output '- arquivo acima de 2 GB falha em silencio: use \\tsclient\c em vez de Ctrl+C/Ctrl+V;'
+        Write-Output '- no cliente, mstsc > Recursos Locais: marque Area de Transferencia e, em Mais, Unidades.'
+        """;
+
+    private const string RdpRestartClipScript = """
+        $ErrorActionPreference = 'Continue'
+        $session = $env:SESSIONNAME
+        Write-Output ("Sessao: {0}" -f $session)
+        $existing = @(Get-Process -Name rdpclip -ErrorAction SilentlyContinue)
+        if ($existing.Count -eq 0) {
+            Write-Output 'rdpclip.exe nao estava em execucao. Tentando iniciar mesmo assim.'
+        } else {
+            foreach ($p in $existing) {
+                Write-Output ("Encerrando rdpclip.exe PID {0}" -f $p.Id)
+                Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            }
+            Start-Sleep -Seconds 1
+        }
+        $exe = Join-Path $env:SystemRoot 'System32\rdpclip.exe'
+        if (-not (Test-Path -LiteralPath $exe)) {
+            throw 'rdpclip.exe nao encontrado em System32.'
+        }
+        Start-Process -FilePath $exe
+        Start-Sleep -Seconds 1
+        $alive = @(Get-Process -Name rdpclip -ErrorAction SilentlyContinue)
+        if ($alive.Count -eq 0) {
+            Write-Output 'rdpclip.exe nao subiu. Entre de novo na area remota e tente outra vez.'
+        } else {
+            Write-Output 'rdpclip.exe reiniciado. Copie o arquivo de novo e cole no destino.'
+        }
+        """;
+
+    private const string RdpAllowFilesScript = """
+        $ErrorActionPreference = 'Stop'
+        $policy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services'
+        $rdpTcp = 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp'
+        $backupDir = Join-Path $env:TEMP 'Ribanense-RDP'
+        New-Item -ItemType Directory -Path $backupDir -Force | Out-Null
+        $stamp = Get-Date -Format 'yyyyMMddHHmmss'
+        if (Test-Path -LiteralPath $policy) {
+            $backup = Join-Path $backupDir ("TerminalServices-Policies-$stamp.reg")
+            & reg.exe export 'HKLM\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services' $backup /y | Out-Null
+            Write-Output ("Backup: {0}" -f $backup)
+        }
+        $rdpBackup = Join-Path $backupDir ("RDP-Tcp-$stamp.reg")
+        & reg.exe export 'HKLM\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' $rdpBackup /y | Out-Null
+        Write-Output ("Backup: {0}" -f $rdpBackup)
+
+        function Clear-Block($path, $name) {
+            if (-not (Test-Path -LiteralPath $path)) { return }
+            $current = $null
+            try { $current = (Get-ItemProperty -LiteralPath $path -Name $name -ErrorAction Stop).$name } catch { }
+            if ($null -eq $current) {
+                Write-Output ("{0}\{1}: ja estava livre" -f $path, $name)
+                return
+            }
+            if ([int]$current -eq 1) {
+                Set-ItemProperty -LiteralPath $path -Name $name -Value 0 -Type DWord
+                Write-Output ("{0}\{1}: 1 -> 0" -f $path, $name)
+            } else {
+                Write-Output ("{0}\{1}: {2} (sem bloqueio)" -f $path, $name, $current)
+            }
+        }
+
+        Clear-Block $policy 'fDisableClip'
+        Clear-Block $policy 'fDisableCdm'
+        Clear-Block $rdpTcp 'fDisableClip'
+        Clear-Block $rdpTcp 'fDisableCdm'
+        Write-Output 'Desconecte e conecte de novo a area remota para valer. No cliente, marque Area de Transferencia e Unidades.'
         """;
 }

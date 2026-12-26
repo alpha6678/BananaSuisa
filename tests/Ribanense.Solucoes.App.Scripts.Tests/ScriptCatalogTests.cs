@@ -20,7 +20,9 @@ public class ScriptCatalogTests
         Assert.Contains("com.ribanense.scripts.search-index", ids);
         Assert.Contains("com.ribanense.scripts.wmi", ids);
         Assert.Contains("com.ribanense.scripts.sleep-study", ids);
-        Assert.True(ScriptCatalog.All.Count >= 29);
+        Assert.Contains("com.ribanense.scripts.start-menu", ids);
+        Assert.Contains("com.ribanense.scripts.rdp-files", ids);
+        Assert.True(ScriptCatalog.All.Count >= 31);
     }
 
     [Fact]
@@ -93,6 +95,33 @@ public class ScriptCatalogTests
             "cleanup");
         Assert.Contains("StartComponentCleanup", text);
         Assert.DoesNotContain("/ResetBase", text);
+    }
+
+    [Fact]
+    public void Start_menu_repair_reregisters_host_and_restarts_explorer()
+    {
+        string text = Decode(
+            ScriptCatalog.All.Single(s => s.Id == "com.ribanense.scripts.start-menu"),
+            "repair");
+        Assert.Contains("StartMenuExperienceHost", text);
+        Assert.Contains("Add-AppxPackage", text);
+        Assert.Contains("Start-Process explorer.exe", text);
+    }
+
+    [Fact]
+    public void Rdp_file_transfer_restarts_rdpclip_and_checks_drive_policy()
+    {
+        var script = ScriptCatalog.All.Single(s => s.Id == "com.ribanense.scripts.rdp-files");
+        string diagnose = Decode(script, "diagnose");
+        string restart = Decode(script, "restart-clip");
+        var allow = script.Actions.Single(a => a.Id == "allow-files");
+
+        Assert.Contains("rdpclip", diagnose, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("fDisableCdm", diagnose);
+        Assert.Contains("2 GB", diagnose);
+        Assert.Contains("rdpclip.exe", restart);
+        Assert.True(allow.RequiresConfirmation);
+        Assert.Contains("fDisableCdm", Decode(script, "allow-files"));
     }
 
     [Fact]
